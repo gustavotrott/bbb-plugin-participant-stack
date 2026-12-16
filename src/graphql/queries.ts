@@ -174,3 +174,20 @@ export const USER_REACTIONS = `
     }
   }
 `;
+
+// The current user, whom the queries above may leave out (see use-own-user.ts)
+export const OWN_USER = `
+  subscription OwnUser {
+    user_current {
+      userId
+      name
+      color
+      avatar
+      presenter
+      isModerator
+      locked
+      raiseHand
+      reactionEmoji
+    }
+  }
+`;

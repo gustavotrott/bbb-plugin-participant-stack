@@ -1,7 +1,7 @@
 import { PluginApi } from 'bigbluebutton-html-plugin-sdk';
 import * as React from 'react';
 import { USER_REACTIONS } from '../graphql/queries';
-import { UserReaction, UserReactionsResponse } from '../commons/types';
+import { OwnUser, UserReaction, UserReactionsResponse } from '../commons/types';
 
 // Reactions last 30s by default; starting a little in the past shows the ones
 // already on screen for everybody else when this user joins.
@@ -13,9 +13,13 @@ const timeLeft = (reaction: UserReaction) => new Date(reaction.expiresAt).getTim
 /**
  * Who is reacting right now, oldest reaction first. The stream only tells when a
  * reaction starts (or is cleared: 'none'), so each one is dropped here when the
- * time the server gave it runs out.
+ * time the server gave it runs out. The reaction of `ownHiddenUser`, whom the stream may
+ * leave out, comes from their own data, where the server clears it when it expires.
  */
-export const useReactions = (pluginApi: PluginApi): UserReaction[] => {
+export const useReactions = (
+  pluginApi: PluginApi,
+  ownHiddenUser?: OwnUser,
+): Omit<UserReaction, 'expiresAt'>[] => {
   const { data } = pluginApi
     .useCustomSubscription!<UserReactionsResponse>(USER_REACTIONS, { variables }) || {};
   const [reactions, setReactions] = React.useState<Record<string, UserReaction>>({});
@@ -62,7 +66,19 @@ export const useReactions = (pluginApi: PluginApi): UserReaction[] => {
     };
   }, []);
 
-  return React.useMemo(() => Object.values(reactions).sort(
+  const { userId, name, color } = ownHiddenUser ?? {};
+  const ownEmoji = ownHiddenUser?.reactionEmoji;
+  const ownReaction = React.useMemo(() => (
+    userId && ownEmoji && ownEmoji !== 'none'
+      ? {
+        userId, reactionEmoji: ownEmoji, createdAt: new Date().toISOString(), user: { name: name ?? '', color: color ?? '' },
+      }
+      : undefined
+  ), [userId, ownEmoji, name, color]);
+
+  return React.useMemo(() => Object.values(
+    ownReaction ? { ...reactions, [ownReaction.userId]: ownReaction } : reactions,
+  ).sort(
     (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
-  ), [reactions]);
+  ), [reactions, ownReaction]);
 };

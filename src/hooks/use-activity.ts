@@ -17,6 +17,7 @@ import {
   WaitingUser,
 } from '../commons/types';
 import { useReactions } from './use-reactions';
+import { useOwnHiddenUser } from './use-own-user';
 import { Settings } from '../commons/settings';
 
 export interface Activity {
@@ -45,11 +46,16 @@ export const useActivity = (pluginApi: PluginApi): Activity => {
     .useCustomSubscription!<UsersCountResponse>(USER_AGGREGATE_COUNT_SUBSCRIPTION) || {};
   const { data: handsData } = pluginApi
     .useCustomSubscription!<RaisedHandUsersResponse>(RAISED_HAND_USERS) || {};
-  const reactions = useReactions(pluginApi);
+  const ownHiddenUser = useOwnHiddenUser(pluginApi);
+  const reactions = useReactions(pluginApi, ownHiddenUser);
 
   return useMemo(() => {
     const users = new Map<string, ActivityUser>();
-    const page = (pageData?.user ?? []).filter((u) => !u.bot && !u.loggedOut);
+    const page: Omit<UserListResponse['user'][number], 'bot' | 'loggedOut'>[] = (pageData?.user ?? [])
+      .filter((u) => !u.bot && !u.loggedOut);
+    if (ownHiddenUser && !page.some((u) => u.userId === ownHiddenUser.userId)) {
+      page.push(ownHiddenUser);
+    }
 
     // What the first page knows about a user, if it is there
     const known = new Map(page.map((u): [string, ActivityUser] => [u.userId, {
@@ -92,6 +98,11 @@ export const useActivity = (pluginApi: PluginApi): Activity => {
       user.handPosition = index + 1;
       return u.userId;
     });
+    // Without a place in the queue, which cannot be known while the others are hidden
+    if (ownHiddenUser?.raiseHand && !handIds.includes(ownHiddenUser.userId)) {
+      upsert(ownHiddenUser.userId, {}).raiseHand = true;
+      handIds.push(ownHiddenUser.userId);
+    }
 
     const reactingIds = reactions.map((reaction) => {
       upsert(reaction.userId, {
@@ -122,7 +133,7 @@ export const useActivity = (pluginApi: PluginApi): Activity => {
       everyone,
       total: Math.max(countData?.user_aggregate?.aggregate?.count ?? 0, users.size + others.length),
     };
-  }, [pageData, countData, handsData, reactions]);
+  }, [pageData, countData, handsData, reactions, ownHiddenUser]);
 };
 
 // Mounted only for moderators: viewers have nothing to see in the waiting room.
