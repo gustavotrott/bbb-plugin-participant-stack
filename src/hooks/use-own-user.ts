@@ -1,5 +1,5 @@
 import { MeetingData, PluginApi } from 'bigbluebutton-html-plugin-sdk';
-import { OWN_USER } from '../graphql/queries';
+import { CURRENT_USER_OPTIONS, CURRENT_USER_SUBSCRIPTION } from '../graphql/queries';
 import { OwnUser, OwnUserResponse } from '../commons/types';
 
 const pickLockSettings = (meeting: MeetingData) => ({ lockSettings: meeting.lockSettings });
@@ -9,7 +9,10 @@ const pickLockSettings = (meeting: MeetingData) => ({ lockSettings: meeting.lock
  * by the lock settings, the server may not send a locked viewer even to themself.
  */
 export const useOwnHiddenUser = (pluginApi: PluginApi): OwnUser | undefined => {
-  const { data } = pluginApi.useCustomSubscription!<OwnUserResponse>(OWN_USER) || {};
+  const { data } = pluginApi.useCustomSubscription!<OwnUserResponse>(
+    CURRENT_USER_SUBSCRIPTION,
+    CURRENT_USER_OPTIONS,
+  ) || {};
   const { data: meeting } = pluginApi.useMeetingData!(pickLockSettings) || {};
   const ownUser = data?.user_current?.[0];
   const isHidden = meeting?.lockSettings?.hideUserList && ownUser?.locked && !ownUser.isModerator;
