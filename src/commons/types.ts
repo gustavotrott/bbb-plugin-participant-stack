@@ -65,6 +65,22 @@ export interface UserReaction {
   user?: { name: string; color: string };
 }
 
+export interface OwnUser {
+  userId: string;
+  name: string;
+  color: string;
+  avatar: string;
+  presenter: boolean;
+  isModerator: boolean;
+  locked: boolean;
+  raiseHand: boolean;
+  reactionEmoji: string | null;
+}
+
+export interface OwnUserResponse {
+  user_current: OwnUser[];
+}
+
 export interface UserReactionsResponse {
   user_reaction_stream: UserReaction[];
 }
